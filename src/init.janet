@@ -1,3 +1,4 @@
+(put root-env :lint-warn :none)
 (import ./util)
 (import ./help)
 (import ./param-parser)
@@ -192,3 +193,5 @@
   [& spec]
   (def spec (param-parser/parse-specification spec))
   (arg-parser/assignment spec nil ~(,args)))
+
+(put root-env :lint-warn nil)
