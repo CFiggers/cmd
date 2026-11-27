@@ -4,18 +4,33 @@
 (import ./arg-parser)
 (import ./bridge)
 
-(defn print-help [spec]
+(setdyn :doc 
+     ```
+     `cmd` is a Janet library for parsing command-line arguments. 
+        
+     = DSL Reference
+     
+     [TBD]
+     ```)
+
+(defn print-help
+  "Prints the help for a command."
+  [spec]
   (if (spec :commands)
     (help/group spec)
     (help/simple spec)))
 
-(defn- print-group-help-and-error [spec & messages]
+(defn- print-group-help-and-error
+  "Prints group help and exits with an error if messages are provided."
+  [spec & messages]
   (unless (empty? messages)
     (eprintf ;messages))
   (help/group spec)
   (os/exit 1))
 
-(defn- potential-docstring? [node]
+(defn- potential-docstring?
+  "Checks if a node could be a potential docstring."
+  [node]
   (case (util/type+ node)
     :tuple-parens true
     :string true
@@ -48,10 +63,14 @@
        :doc (,$spec :doc)
        :help (fn [] (,help/simple ,$spec))})))
 
-(defn- extend-subcommand-path [command]
+(defn- extend-subcommand-path
+  "Extends the current subcommand path with a new command."
+  [command]
   [;(dyn bridge/*subcommand-path* []) command])
 
-(defn- rewrite-last-subcommand-entry [new]
+(defn- rewrite-last-subcommand-entry
+  "Rewrites the last entry in the subcommand path."
+  [new]
   (def current-path (dyn bridge/*subcommand-path* []))
   (def but-last (tuple/slice current-path 0 (- (length current-path) 1)))
   [;but-last new])
@@ -66,17 +85,32 @@
       (print-group-help-and-error spec "unknown subcommand %s" command))
     (help/group spec))))
 
-(defmacro spec [& s]
+(defmacro spec 
+  ``
+  Returns a spec as a first-class value.
+
+  For DSL details, run `(doc cmd)`.``
+  [& s]
   (bridge/bake-spec (param-parser/parse-specification s)))
 
-(def args arg-parser/args)
-(def parse parse)
+(def args 
+  "Returns `(dyn *args*)`, normalized according to the `cmd` module's standard rules. See the `cmd` README for details."
+  arg-parser/args)
+(def parse 
+  "Parses the provided arguments according to the spec, and returns a table of _keywords_, not symbols. Note that this might have side effects if you supply an `(effect)` argument (like `--help`)."
+  parse)
 
-(defn run [command args]
+(defn run
+  "Runs a command returned by `(cmd/fn)` or `(cmd/group)` with the provided arguments."
+  [command args]
   (def f (util/assertf (command :fn) "invalid command %q" command))
   (f args))
 
-(defmacro group [& spec]
+(defmacro group 
+  ``
+  Returns a command made up of subcommands created from `(cmd/fn)` or `(cmd/group)`.
+  ``
+  [& spec]
   (def [docstring spec]
     (if (potential-docstring? (first spec))
       [(first spec) (drop 1 spec)]
@@ -110,13 +144,19 @@
        :doc (,$spec :doc)
        :help (fn [] (,help/group ,$spec))})))
 
-(defmacro defgroup [name & s]
+(defmacro defgroup 
+  ``
+  Equivalent to `(def name (cmd/group s...))`.
+  ``
+  [name & s]
   ~(def ,name (as-macro ,group ,;s)))
 
 (defmacro main [command]
   ~(defn main [&] (,run ,command (,args))))
 
-(defn peg [name peg-dsl]
+(defn peg
+  "Returns an argument parser that uses the provided PEG, raising if the PEG fails to parse or if it does not produe exactly one capture. You can use this to easily create custom types."
+  [name peg-dsl]
   (def peg
     (case (type peg-dsl)
       :core/peg peg-dsl
@@ -128,11 +168,27 @@
        (first matches)
        (errorf "unable to parse %q" str)))])
 
-(def fn :macro simple-command)
+(def fn :macro
+  ``
+  Returns a simple command, which you can use in a `(cmd/group)` or `(cmd/main)`.
 
-(defmacro defn [name & args]
+  For DSL details, run `(doc cmd)`.
+  ``
+  simple-command)
+
+(defmacro defn 
+  "Equivalent to `(def name (cmd/fn args...))`.
+   
+   For DSL details, run `(doc cmd)`."
+  [name & args]
   ~(def ,name (as-macro ,fn ,;args)))
 
-(defmacro def [& spec]
+(defmacro def
+  ``
+  Parses `(cmd/args)` immediately and puts the results in the current scope. You can use this to quickly parse arguments in scripts.
+
+  For DSL details, run `(doc cmd)`.
+  ``
+  [& spec]
   (def spec (param-parser/parse-specification spec))
   (arg-parser/assignment spec nil ~(,args)))
